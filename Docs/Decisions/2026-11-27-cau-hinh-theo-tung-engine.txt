@@ -1,0 +1,50 @@
+# CẤU HÌNH RIÊNG CHO TỪNG ENGINE (Claude Code · Antigravity CLI · Codex CLI)
+
+# Mục lục
+1. Bối Cảnh & Vấn Đề
+2. Hợp Đồng Đã Kiểm Chứng
+3. Quyết Định Đã Chốt & Lý Do
+4. Giới Hạn Còn Lại
+
+---
+
+# 1. Bối Cảnh & Vấn Đề
+- Ngày ghi nhận: 2026-11-27. Phiên bản test: Codex CLI 0.168.0, agy 1.5.18, chạy headless trên Windows 10.
+- Cấu hình Codex và Antigravity được suy từ Claude Code. Chạy thử cho thấy phần lớn hook, rule của Codex và subagent của Antigravity không hoạt động.
+
+---
+
+# 2. Hợp Đồng Đã Kiểm Chứng
+
+Codex CLI:
+- Lệnh hook trên Windows chạy bằng PowerShell 5.1. Cú pháp cmd bị lỗi parse và tool vẫn chạy. Cần "; exit $LASTEXITCODE" để giữ exit code 2.
+- File .md trong .codex/rules/ không vào context. Thư mục này dành cho file .rules (chính sách lệnh).
+- Subagent không nhận sandbox_mode trong file TOML, luôn thừa hưởng sandbox của phiên cha.
+
+Antigravity CLI:
+- Tool file là read_file, write_file, edit_file (arg Path, Content, Replacement). Tài liệu chính thức còn ghi view_file, write_to_file.
+- Hook PreToolUse: output {} bị coi là deny. "allow" không bỏ qua được yêu cầu cấp quyền.
+- reason đi kèm allow và output của PostToolUse không tới agent. injectSteps của PreInvocation/PostInvocation tới được.
+- Rule trigger glob không kích hoạt dù đã đọc và sửa file khớp. always_on và model_decision hoạt động.
+- Subagent khai tên tool của Claude (Read...) không khởi động được. inheritMcp: false bỏ call_mcp_tool.
+
+Claude Code:
+- Lệnh hook dùng path tương đối hỏng khi thư mục làm việc đổi ("Cannot find module"). Dùng ${CLAUDE_PROJECT_DIR}.
+- Tool PowerShell là tool riêng, matcher "Bash" không bắt được.
+
+---
+
+# 3. Quyết Định Đã Chốt & Lý Do
+- Rule Codex nạp bằng hook SessionStart và SubagentStart (load-rules.js). Loại phương án gộp vào AGENTS.md vì Claude Code và Antigravity sẽ nạp trùng.
+- Antigravity: glob rule chuyển thành always_on; KG leaf chuyển thành model_decision để vẫn nạp theo nhu cầu.
+- Matcher của Antigravity giữ cả tên tool cũ và mới, vì TUI và IDE chưa được test.
+- Thông báo của hook Antigravity đi qua hàng đợi trong thư mục tạm, flush-notices.js phát ở PostInvocation.
+- sync-engines map tên tool, effort và frontmatter riêng cho từng engine.
+- Recipes là khái niệm tự định nghĩa, không engine nào tự nạp: để một bản ở .recipes/, trỏ từ AGENTS.md. Không đặt trong Docs/ vì installer coi Docs/ là của dự án và không cập nhật.
+
+---
+
+# 4. Giới Hạn Còn Lại
+- Codex: code-reviewer chỉ đọc bằng lời dặn, không có sandbox cưỡng chế.
+- Antigravity: code-reviewer không tìm kiếm được trong CLI hiện tại (grep_search, find_by_name bị bỏ qua).
+- Chưa test: TUI và IDE của Antigravity, chế độ tương tác của Codex, việc chặn file nhạy cảm trên Codex và Antigravity.

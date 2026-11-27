@@ -1,7 +1,7 @@
 // Universal Doc Budget Guard — PostToolUse
 // Hỗ trợ đồng thời: Codex, Claude Code & Antigravity IDE (Gemini)
 //
-// Mục đích: đo độ dài file tài liệu (.md/.txt trong Docs/, .claude/, .agents/, .codex/ hoặc CLAUDE.md/AGENTS.md)
+// Mục đích: đo độ dài file tài liệu (.md/.txt trong Docs/, .claude/, .agents/, .codex/, .recipes/ hoặc CLAUDE.md/AGENTS.md)
 // vừa được ghi, so với hạn mức theo "class nạp" của file đó.
 
 const fs = require('fs');
@@ -57,13 +57,20 @@ function findMarker(content) {
   return { reason: match[1], approver: match[2], date: match[3] };
 }
 
+// Rule nạp theo ngữ cảnh: có paths:/globs: và không khai always_on. KG leaf của Codex không có
+// frontmatter nhưng load-rules.js chỉ liệt kê đường dẫn, nên cũng là nạp theo nhu cầu.
+function isLazyRule(rel, content) {
+  if (rel.startsWith('.codex/rules/kg-')) return true;
+  const head = content.split(/\r?\n/).slice(0, 15);
+  if (head.some((line) => /^trigger:\s*always_on/.test(line))) return false;
+  return head.some((line) => /^paths:/.test(line) || /^globs:/.test(line));
+}
+
 function classify(rel, content) {
   if (rel === 'CLAUDE.md' || rel === 'AGENTS.md') return 'ALWAYS-ON';
 
   if (/^(\.claude|\.agents|\.codex)\/rules\/[^/]+\.md$/.test(rel)) {
-    const first15 = content.split(/\r?\n/).slice(0, 15);
-    const hasPaths = first15.some((line) => /^paths:/.test(line) || /^globs:/.test(line));
-    if (!hasPaths) return 'ALWAYS-ON';
+    if (!isLazyRule(rel, content)) return 'ALWAYS-ON';
     const basename = path.posix.basename(rel);
     if (basename.startsWith('kg-')) return 'LEAF-KG';
     return 'LAZY-RULE';
@@ -252,9 +259,7 @@ function scanAlwaysOnSurface(root) {
     } catch (err) {
       continue;
     }
-    const first15 = content.split(/\r?\n/).slice(0, 15);
-    const hasPaths = first15.some((line) => /^paths:/.test(line) || /^globs:/.test(line));
-    if (hasPaths) continue;
+    if (isLazyRule(`${ENGINE_DIR}/rules/${name}`, content)) continue;
     files.push({ rel: `${ENGINE_DIR}/rules/${name}`, content });
   }
 
@@ -338,7 +343,7 @@ function evaluatePath(filePath, root) {
 
   const ext = path.extname(rel).toLowerCase();
   const isDocExt = ext === '.md' || ext === '.txt';
-  const inDocsOrAI = rel.startsWith('Docs/') || rel.startsWith('.claude/') || rel.startsWith('.agents/') || rel.startsWith('.codex/');
+  const inDocsOrAI = rel.startsWith('Docs/') || rel.startsWith('.claude/') || rel.startsWith('.agents/') || rel.startsWith('.codex/') || rel.startsWith('.recipes/');
   const isRootDoc = rel === 'CLAUDE.md' || rel === 'AGENTS.md';
 
   if (!((isDocExt && inDocsOrAI) || isRootDoc)) {
@@ -380,8 +385,8 @@ function evaluatePath(filePath, root) {
 
 function main() {
   const context = parseContext();
-  const root = context.cwd || process.cwd();
-  const uniquePaths = [...new Set(context.filePaths)];
+  const root = context.root;
+  const uniquePaths = [...new Set(context.filePaths.map((p) => path.resolve(context.cwd, p)))];
   let hasError = false;
 
   for (const filePath of uniquePaths) {

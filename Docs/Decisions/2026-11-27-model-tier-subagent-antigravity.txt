@@ -1,0 +1,33 @@
+# MODEL TIER CỦA SUBAGENT ANTIGRAVITY
+
+# Mục lục
+1. Bối Cảnh & Vấn Đề
+2. Các Phương Án Đã Cân Nhắc
+3. Quyết Định Đã Chốt & Lý Do
+
+---
+
+# 1. Bối Cảnh & Vấn Đề
+- Ngày ghi nhận: 2026-11-27.
+- Danh sách "agy models" không còn model tên Pro, trong khi subagent khai "model: pro" hoặc "model: flash".
+- Kết quả chạy thử trên agy 1.5.18 (model thực tế đọc từ payload hook, phiên cha Neon Low và Carbon Low):
+  - Bỏ trống hoặc "inherit": chạy model của phiên cha.
+  - "flash_lite": gemini-3.5-flash-lite.
+  - "flash": gemini-4-hydrogen-tiered-high.
+  - "pro": gemini-4-hydrogen-tiered-xhigh.
+  - ID model cụ thể hoặc tên sai: subagent không được nạp.
+- Ánh xạ tier sang model do Google quyết định, có thể đổi theo phiên bản hoặc gói tài khoản.
+
+---
+
+# 2. Các Phương Án Đã Cân Nhắc
+- **Giữ pro/flash:** hai agent khó luôn chạy mức cao, nhưng không theo model người dùng chọn bằng /model.
+- **Đổi agent khó sang inherit:** theo model người dùng chọn, nhưng chạy model nhẹ khi phiên cha dùng model nhẹ.
+
+---
+
+# 3. Quyết Định Đã Chốt & Lý Do
+- Quyết định: giữ nguyên pro/flash. Người dùng chốt ngày 2026-11-27.
+- Nợ chưa sửa:
+  - sync-engines.js xếp "flash_lite" vào tier nặng (chỉ "flash" và "sonnet" được coi là nhẹ).
+  - references/antigravity.md chỉ liệt kê inherit, flash, pro; thiếu flash_lite và bảng ánh xạ ở mục 1.

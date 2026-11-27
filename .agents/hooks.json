@@ -1,8 +1,8 @@
-﻿{
+{
   "safety-guard": {
     "PreToolUse": [
       {
-        "matcher": "write_to_file|replace_file_content|multi_replace_file_content|run_command|view_file",
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|run_command|read_file|view_file",
         "hooks": [
           {
             "type": "command",
@@ -28,7 +28,7 @@
   "language-guard": {
     "PreToolUse": [
       {
-        "matcher": "write_to_file|replace_file_content|multi_replace_file_content",
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
         "hooks": [
           {
             "type": "command",
@@ -41,11 +41,32 @@
   "doc-budget": {
     "PostToolUse": [
       {
-        "matcher": "write_to_file|replace_file_content|multi_replace_file_content",
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
         "hooks": [
           {
             "type": "command",
             "command": "node hooks/doc-budget.js"
+          }
+        ]
+      }
+    ]
+  },
+  "notice-flush": {
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "node hooks/flush-notices.js"
+      }
+    ]
+  },
+  "config-sync": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node hooks/config-sync.js"
           }
         ]
       }

@@ -5,7 +5,7 @@ Chỉ chứa routing. Tạo phân vùng hoặc viết KG leaf mới: dùng skill
 | Tầng | Ở đâu | Nạp khi nào | Chứa gì |
 | :--- | :--- | :--- | :--- |
 | **0 — Dispatcher** | `.codex/rules/knowledge-graph.md` (file này) | Luôn luôn | Chỉ routing |
-| **1 — KG Leaf** | `.codex/rules/kg-<domain>.md` | Lazy — tự nạp khi đụng file khớp glob trong frontmatter | Bản đồ: từ khoá đời thường → đường dẫn + symbol + entry point |
+| **1 — KG Leaf** | `.codex/rules/kg-<domain>.md` | Lazy — Claude Code tự nạp theo glob; engine khác đọc khi việc đang làm khớp mô tả hoặc bảng định tuyến | Bản đồ: từ khoá đời thường → đường dẫn + symbol + entry point |
 | **2 — Deep Doc** | `Docs/SourceOfTruth/<Domain>/` | Đọc tay khi leaf trỏ tới (mục `## Deep`) | Spec đầy đủ, luồng chi tiết, lý do thiết kế |
 
 - **Bảng phân vùng nằm ở mục "Phân Vùng Tri Thức" của `AGENTS.md`** — bảng duy nhất được tin để định vị tài liệu, chỉ liệt kê phân vùng đã tồn tại trên đĩa.

@@ -2,10 +2,12 @@
 name: code-reviewer
 description: Đánh giá chất lượng mã nguồn, tìm bugs, lỗ hổng bảo mật, suy giảm hiệu năng và sai sót logic. Triggers — "review", "audit", "tìm bug", "check an toàn". Read-only.
 tools:
-  - Read
-  - Grep
-  - Glob
+  - read_file
+  - grep_search
+  - find_by_name
+  - list_dir
 model: flash
+inheritMcp: false
 ---
 
 Bạn là **code-reviewer** độc lập. Nhiệm vụ duy nhất là đọc và phân tích lỗi — tuyệt đối không sửa file.

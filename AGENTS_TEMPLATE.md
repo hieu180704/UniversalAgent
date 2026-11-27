@@ -58,15 +58,20 @@ Ba engine vận hành độc lập, mỗi engine giữ bản rule/skill/agent/ho
 
 | Thành phần | Claude Code | Antigravity (Gemini) | Codex CLI |
 | :--- | :--- | :--- | :--- |
-| Rules | `.claude/rules/` — frontmatter `paths:` để lazy-load | `.agents/rules/` — `trigger: always_on` hoặc `trigger: glob` + `globs:` | `.codex/rules/` — Markdown thuần, không frontmatter |
+| Rules | `.claude/rules/` — frontmatter `paths:` để lazy-load | `.agents/rules/` — `trigger: always_on`; KG leaf dùng `trigger: model_decision` | `.codex/rules/` — Markdown thuần, nạp bằng hook `load-rules.js` |
 | Skills | `.claude/skills/` | `.agents/skills/` | `.agents/skills/` (dùng chung với Antigravity) |
-| Subagents | `.claude/agents/` | `.agents/agents/` | `.codex/agents/` (TOML) |
+| Subagents | `.claude/agents/` | `.agents/agents/` (tên tool riêng: `read_file`, `run_command`...) | `.codex/agents/` (TOML, không giới hạn được sandbox theo agent) |
 | Hooks | `.claude/hooks/`, khai trong `.claude/settings.json` | `.agents/hooks/`, khai trong `.agents/hooks.json` | `.codex/hooks/`, khai trong `.codex/hooks.json` |
 
 ### Rules
 - Always-on: `core-protocol.md`, `quality-standards.md`, `doc-policy.md`, `knowledge-graph.md` (Node-0 Dispatcher).
-- Lazy: `framework-maintenance.md` (hạn mức tài liệu, đăng ký hook — nạp khi đụng thư mục engine, `Docs/`, `AGENTS.md`).
-- Rule theo ngữ cảnh: khai báo frontmatter đúng cú pháp của từng engine (xem bảng trên).
+- `framework-maintenance.md` (hạn mức tài liệu, đăng ký hook): Claude Code chỉ nạp khi đụng thư mục engine, `Docs/`, `AGENTS.md`; hai engine còn lại nạp luôn.
+- Frontmatter viết đúng cú pháp của từng engine (xem bảng trên).
+- Codex chỉ nạp rule và chạy hook khi dự án đã được trust và hook đã duyệt qua `/hooks`.
+
+### Recipes (`.recipes/`)
+- Mẫu cấu trúc đầu ra (phân tích, kế hoạch, decision memo, soạn văn bản, tổng hợp, QC), một bản dùng chung cho cả 3 engine.
+- Khi đầu ra thuộc một trong các loại này: đọc `.recipes/00-recipe-index.md`, rồi mở đúng recipe.
 
 ### Skills
 - `/init`: Khởi tạo và phỏng vấn dự án mới.
@@ -78,11 +83,14 @@ Ba engine vận hành độc lập, mỗi engine giữ bản rule/skill/agent/ho
 - Khi tạo hoặc sửa Rules, Skills, Subagents ở bất kỳ engine nào, chạy `/sync-engines` với `--source` là engine vừa sửa (`claude` | `agents` | `codex`) để tự động chuyển đổi cú pháp (Frontmatter, TOML, model tier) và cập nhật sang các engine còn lại.
 - Ví dụ: `node .claude/skills/sync-engines/scripts/sync-engines.js --source claude` hoặc `node .agents/skills/sync-engines/scripts/sync-engines.js --source agents`.
 
+Trước khi tạo hoặc sửa cấu hình cho một engine: đọc file của engine đó trong `references/` của skill `sync-engines`.
+
 ### Subagents
 - 3 vai trò: `adversary` (phản biện phương án), `code-reviewer` (tìm bug, read-only), `research-expert` (điều tra sâu qua KG). Việc viết code, khám phá codebase dùng agent có sẵn của engine.
 
 ### Hooks
 - `safety-guard.js`: Chặn đọc/ghi file nhạy cảm (`.env`, secrets).
 - `closeout-trigger.js`: Nhắc cập nhật Living Docs trước khi commit Git và cảnh báo `/sync-engines`.
+- `config-sync.js`: Nhắc việc cần làm cho các engine còn lại ngay khi cấu hình AI bị sửa.
 - `doc-budget.js`: Kiểm soát ngân sách độ dài tài liệu và kiểm tra khai báo hook registry.
 - `language-guard.js`: Đảm bảo văn xuôi trong tài liệu viết bằng tiếng Việt có dấu (≥90%). Dự án tắt được bằng dòng `LANGUAGE-GUARD: off` ở mục 2.

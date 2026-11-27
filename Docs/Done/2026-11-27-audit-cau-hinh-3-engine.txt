@@ -1,0 +1,12 @@
+# 2026-11-27: Audit và sửa cấu hình 3 engine — [verified: chạy thử headless Claude Code, Codex CLI 0.168.0, agy 1.5.18 trên dự án cài mới]
+
+- Commit: chưa commit
+- Đã làm:
+  1. Hooks: Claude Code dùng ${CLAUDE_PROJECT_DIR} và bắt thêm tool PowerShell; Codex đổi commandWindows sang PowerShell; Antigravity thêm tên tool mới, hàng đợi thông báo (flush-notices.js).
+  2. Rules và subagents: Codex nạp rule bằng load-rules.js; Antigravity bỏ trigger glob; sync-engines map tên tool, effort, frontmatter theo từng engine.
+  3. Recipes: khôi phục từ git vào .recipes/ dùng chung, installer coi là thư mục framework.
+  4. Tài liệu: AGENTS.md, AGENTS_TEMPLATE.md, README, skill sync-engines và kg-add, Decision memo 2026-11-27.
+- Trạng thái: xong. Chưa test chế độ tương tác (TUI, IDE) và việc chặn file nhạy cảm trên Codex, Antigravity.
+- Lưu ý cho phiên sau:
+  - install.js lấy file theo git ls-files: phải commit hoặc git add file mới trước khi cài sang dự án khác.
+  - Dự án đã cài bản cũ cần chạy lại installer, thêm mục Recipes vào AGENTS.md, rồi trust và duyệt lại hook trong Codex.

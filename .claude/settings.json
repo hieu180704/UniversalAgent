@@ -21,25 +21,25 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/language-guard.js"
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/language-guard.js\""
           }
         ]
       },
       {
-        "matcher": "Read|Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "matcher": "Read|Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/safety-guard.js"
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/safety-guard.js\""
           }
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/closeout-trigger.js"
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/closeout-trigger.js\""
           }
         ]
       }
@@ -50,7 +50,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/doc-budget.js"
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/doc-budget.js\""
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/config-sync.js\""
           }
         ]
       }

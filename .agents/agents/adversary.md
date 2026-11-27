@@ -2,11 +2,12 @@
 name: adversary
 description: Phản biện kỹ thuật (Red-team) — tìm lỗ hổng, giả định sai, rủi ro ngầm, chi phí bảo trì và các vi phạm kiến trúc. Dùng khi cần phản biện, red-team, đánh giá đa chiều.
 tools:
-  - Read
-  - Grep
-  - Glob
-  - Bash
-  - Write
+  - read_file
+  - grep_search
+  - find_by_name
+  - list_dir
+  - run_command
+  - write_file
 model: pro
 ---
 

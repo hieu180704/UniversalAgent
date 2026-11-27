@@ -8,11 +8,14 @@
 //       allow -> exit 0 (im lặng).
 
 const fs = require('fs');
+const path = require('path');
 
 const ENGINE = 'claude';
 // Hằng số engine dùng chung cho các hook logic — nhờ vậy hook logic giống hệt nhau ở cả 3 engine.
 const ENGINE_DIR = '.claude';
 const REGISTRY_FILE = '.claude/settings.json';
+// Gốc dự án suy từ vị trí script, không phụ thuộc thư mục làm việc của phiên.
+const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 let cachedContext = null;
 
 function normalizePath(p) {
@@ -83,6 +86,7 @@ function parseContext() {
     commands,
     rawPayload: data,
     cwd: normalizePath(cwd),
+    root: normalizePath(PROJECT_ROOT),
   };
 
   return cachedContext;

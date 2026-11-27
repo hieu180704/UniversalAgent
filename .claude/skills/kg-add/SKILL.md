@@ -32,7 +32,7 @@ description: Thêm phân vùng tri thức hoặc viết/sửa KG leaf (rules/kg-
 ## 3. Hợp Đồng Viết KG Leaf
 
 ### a) Frontmatter glob theo engine
-Viết theo cú pháp của engine đang chạy; `/sync-engines` tự chuyển sang engine khác (Codex: lột bỏ frontmatter).
+Viết theo cú pháp của engine đang chạy; `/sync-engines` tự chuyển sang engine khác (Codex: lột bỏ frontmatter). Leaf tạo từ Codex không có glob: sau khi sync, bổ sung `paths:` ở bản Claude Code rồi sync lại từ đó.
 
 ```yaml
 # Claude Code
@@ -41,10 +41,11 @@ paths:
   - "src/core/**"
   - "lib/core/**"
 ---
-# Antigravity
+# Antigravity (không dùng trigger: glob vì CLI không tự kích hoạt)
 ---
-trigger: glob
-globs: src/core/**, lib/core/**
+trigger: model_decision
+description: "KG leaf Core — đọc khi đụng: src/core/**, lib/core/**"
+globs: "src/core/**, lib/core/**"
 ---
 ```
 

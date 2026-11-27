@@ -2,11 +2,12 @@
 name: research-expert
 description: Điều tra chuyên sâu một mảng đề tài hoặc mã nguồn, định tuyến qua Knowledge Graph và tài liệu sống. Triggers — "research", "điều tra", "khảo sát mảng X", "tìm hiểu sâu".
 tools:
-  - Read
-  - Grep
-  - Glob
-  - Bash
-  - Write
+  - read_file
+  - grep_search
+  - find_by_name
+  - list_dir
+  - run_command
+  - write_file
 model: pro
 ---
 

@@ -8,7 +8,7 @@
           {
             "type": "command",
             "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/language-guard.js\"",
-            "commandWindows": "for /f \"delims=\" %R in ('git rev-parse --show-toplevel') do @node \"%R\\.codex\\hooks\\language-guard.js\"",
+            "commandWindows": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/language-guard.js\"; exit $LASTEXITCODE",
             "statusMessage": "Checking documentation language"
           }
         ]
@@ -19,7 +19,7 @@
           {
             "type": "command",
             "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/safety-guard.js\"",
-            "commandWindows": "for /f \"delims=\" %R in ('git rev-parse --show-toplevel') do @node \"%R\\.codex\\hooks\\safety-guard.js\"",
+            "commandWindows": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/safety-guard.js\"; exit $LASTEXITCODE",
             "statusMessage": "Checking UniversalAgent safety policy"
           }
         ]
@@ -30,7 +30,7 @@
           {
             "type": "command",
             "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/closeout-trigger.js\"",
-            "commandWindows": "for /f \"delims=\" %R in ('git rev-parse --show-toplevel') do @node \"%R\\.codex\\hooks\\closeout-trigger.js\""
+            "commandWindows": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/closeout-trigger.js\"; exit $LASTEXITCODE"
           }
         ]
       }
@@ -42,7 +42,38 @@
           {
             "type": "command",
             "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/doc-budget.js\"",
-            "commandWindows": "for /f \"delims=\" %R in ('git rev-parse --show-toplevel') do @node \"%R\\.codex\\hooks\\doc-budget.js\""
+            "commandWindows": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/doc-budget.js\"; exit $LASTEXITCODE"
+          },
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/config-sync.js\"",
+            "commandWindows": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/config-sync.js\"; exit $LASTEXITCODE"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/load-rules.js\"",
+            "commandWindows": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/load-rules.js\"; exit $LASTEXITCODE",
+            "additionalContextLimit": 0,
+            "statusMessage": "Loading project rules"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/load-rules.js\"",
+            "commandWindows": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/load-rules.js\"; exit $LASTEXITCODE",
+            "additionalContextLimit": 0,
+            "statusMessage": "Loading project rules"
           }
         ]
       }

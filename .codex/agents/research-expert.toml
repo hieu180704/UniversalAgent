@@ -1,6 +1,6 @@
 name = "research-expert"
 description = "Điều tra chuyên sâu một mảng đề tài hoặc mã nguồn, định tuyến qua Knowledge Graph và tài liệu sống. Triggers — \"research\", \"điều tra\", \"khảo sát mảng X\", \"tìm hiểu sâu\"."
-sandbox_mode = "workspace-write"
+model_reasoning_effort = "high"
 developer_instructions = '''
 Bạn là **research-expert** chuyên trách điều tra chuyên sâu một phân vùng cụ thể trong hệ thống.
 

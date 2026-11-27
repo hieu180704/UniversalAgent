@@ -1,4 +1,4 @@
-﻿// Hook I/O Adapter — ANTIGRAVITY IDE (.agents/hooks/hook-adapter.js)
+// Hook I/O Adapter — ANTIGRAVITY IDE (.agents/hooks/hook-adapter.js)
 // Bản độc lập, chỉ phục vụ Antigravity. KHÔNG dò engine, KHÔNG dùng chung với engine khác.
 // Hợp đồng I/O tham chiếu: https://antigravity.google/docs/hooks/
 //
@@ -7,11 +7,15 @@
 //       decision hợp lệ: allow | deny | ask | force_ask | deny_unless_prior_grant.
 
 const fs = require('fs');
+const path = require('path');
+const os = require('os');
 
 const ENGINE = 'antigravity';
 // Hằng số engine dùng chung cho các hook logic — nhờ vậy hook logic giống hệt nhau ở cả 3 engine.
 const ENGINE_DIR = '.agents';
 const REGISTRY_FILE = '.agents/hooks.json';
+// Gốc dự án suy từ vị trí script, không phụ thuộc thư mục làm việc của phiên.
+const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 let cachedContext = null;
 
 function normalizePath(p) {
@@ -61,11 +65,14 @@ function parseContext() {
     toolName = data.toolCall.name || '';
     const args = data.toolCall.args || {};
 
-    if (Array.isArray(data.workspacePaths) && data.workspacePaths.length > 0) {
+    if (data.cwd) {
+      cwd = data.cwd;
+    } else if (Array.isArray(data.workspacePaths) && data.workspacePaths.length > 0) {
       cwd = data.workspacePaths[0];
     }
 
-    for (const key of ['TargetFile', 'AbsolutePath', 'SearchPath', 'DirectoryPath', 'Url']) {
+    // Path: read_file/write_file/edit_file. Các key còn lại: bộ tool theo tài liệu chính thức.
+    for (const key of ['Path', 'TargetFile', 'AbsolutePath', 'SearchPath', 'DirectoryPath', 'Url']) {
       if (typeof args[key] === 'string' && args[key]) {
         filePaths.push(args[key]);
       }
@@ -92,6 +99,7 @@ function parseContext() {
     commands,
     rawPayload: data,
     cwd: normalizePath(cwd),
+    root: normalizePath(PROJECT_ROOT),
   };
 
   return cachedContext;
@@ -112,12 +120,41 @@ function allow(responseObj) {
   process.exit(0);
 }
 
+// Antigravity bỏ qua reason đi kèm allow và mọi output của PostToolUse. Thông báo phải xếp hàng
+// rồi để flush-notices.js phát qua injectSteps ở sự kiện PostInvocation.
+function noticeFile() {
+  const data = parseContext().rawPayload;
+  const id = String((data && data.conversationId) || 'default').replace(/[^\w-]/g, '');
+  return path.join(os.tmpdir(), `ua-hook-notices-${id}.jsonl`);
+}
+
+function queueNotice(text) {
+  try {
+    fs.appendFileSync(noticeFile(), JSON.stringify(text) + '\n');
+  } catch (err) {}
+}
+
+function takeNotices() {
+  const file = noticeFile();
+  const claimed = `${file}.${process.pid}`;
+  try {
+    fs.renameSync(file, claimed);
+    const lines = fs.readFileSync(claimed, 'utf8').split('\n').filter(Boolean);
+    fs.unlinkSync(claimed);
+    return lines.map((line) => JSON.parse(line));
+  } catch (err) {
+    return [];
+  }
+}
+
 function injectContext(text) {
-  console.log(JSON.stringify({ decision: 'allow', reason: text }));
+  queueNotice(text);
+  console.log(JSON.stringify({ decision: 'allow' }));
   process.exit(0);
 }
 
 function blockingError(text) {
+  queueNotice(text);
   console.error(text);
   console.log('{}');
   process.exit(0);
@@ -141,4 +178,5 @@ module.exports = {
   allow,
   injectContext,
   blockingError,
+  takeNotices,
 };

@@ -1,0 +1,9 @@
+# 2026-11-27: Chốt phiên cấu hình 3 engine — [verify một phần: sync --check cả 3 nguồn, chạy thử headless; chưa test chế độ tương tác]
+
+- Commit: chưa commit
+- Đã làm:
+  1. Audit và sửa hooks, rules, subagents, recipes (xem 2026-11-27-audit-cau-hinh-3-engine.txt).
+  2. Hook nhắc đồng bộ và tài liệu hợp đồng từng engine (xem 2026-11-27-hook-nhac-sync-cau-hinh.txt).
+  3. Kiểm model tier của subagent Antigravity, giữ nguyên cấu hình (xem Docs/Decisions/2026-11-27-model-tier-subagent-antigravity.txt).
+- Trạng thái: xong. Còn 2 nợ nhỏ ghi trong Decision memo model tier.
+- Lưu ý cho phiên sau: commit trước khi chạy installer cho dự án khác; Codex phải duyệt lại hook bằng /hooks.

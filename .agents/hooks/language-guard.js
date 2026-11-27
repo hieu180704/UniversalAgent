@@ -14,6 +14,7 @@ function isNarrativeDocument(filePath) {
   return value === 'AGENTS.md' ||
     value === 'CLAUDE.md' ||
     /^Docs\/.+\.(?:md|txt)$/i.test(value) ||
+    /^\.recipes\/.+\.md$/i.test(value) ||
     (value.startsWith(ENGINE_DIR + '/') && /^[^/]+\/(?:rules|skills)\/.+\.md$/i.test(value));
 }
 
@@ -29,7 +30,7 @@ function extractDirectWriteText(rawPayload) {
     (rawPayload && rawPayload.toolCall && rawPayload.toolCall.args) ||
     {};
   if (!input || typeof input !== 'object') return [];
-  const candidateKeys = ['content', 'text', 'replacement', 'new_string', 'newString', 'Text', 'Content', 'CodeContent', 'ReplacementContent'];
+  const candidateKeys = ['content', 'text', 'replacement', 'new_string', 'newString', 'Text', 'Content', 'CodeContent', 'ReplacementContent', 'Replacement'];
   const texts = [];
   for (const key of candidateKeys) {
     if (typeof input[key] === 'string') texts.push(input[key]);
@@ -93,11 +94,11 @@ function isDisabledByProject(cwd) {
     return false;
   }
 }
-if (isDisabledByProject(context.cwd)) {
+if (isDisabledByProject(context.root)) {
   allow();
 }
-// Engine có thể truyền path tuyệt đối (Claude Code luôn vậy) — quy về path tương đối so với cwd trước khi so khớp.
-const toRelative = (filePath) => (path.isAbsolute(filePath) ? normalizePath(path.relative(context.cwd, filePath)) : normalizePath(filePath));
+// Path tương đối tính theo cwd của phiên; quy mọi path về tương đối so với gốc dự án trước khi so khớp.
+const toRelative = (filePath) => normalizePath(path.relative(context.root, path.resolve(context.cwd, filePath)));
 const targets = context.filePaths.map(toRelative).filter(isNarrativeDocument);
 if (targets.length === 0) {
   allow();

@@ -1,0 +1,10 @@
+# 2026-11-27: Hook nhắc đồng bộ cấu hình và tài liệu hợp đồng từng engine — [verify một phần: xem Trạng thái]
+
+- Commit: chưa commit
+- Đã làm:
+  1. Hook config-sync.js (PostToolUse, 3 engine): nhắc việc cần làm theo loại cấu hình vừa sửa.
+  2. references/ của skill sync-engines: claude-code.md, antigravity.md, codex.md.
+  3. closeout-trigger.js: chạy sync --check lúc commit, chỉ nhắc khi lệch thật hoặc khi cấu hình hook không đồng bộ được.
+  4. sync-engines.js: báo CONFLICT thay vì ghi đè file đích bị sửa tay; thêm --force; lưu hash ở .git/ua-sync-state.json.
+- Trạng thái: nhắc nhở tới được agent trên cả 3 CLI (headless). agy tạo subagent đúng cho cả 3 engine mà không cần nhắc về sync. Chưa verify: AI tạo trọn một hook cho 3 engine (Codex bị sandbox chặn ghi .codex/), Claude tạo file trong .claude/ ở chế độ headless (bị hệ thống quyền chặn).
+- Lưu ý cho phiên sau: không đặt file tài liệu tên claude.md (Windows coi là CLAUDE.md và tự nạp).

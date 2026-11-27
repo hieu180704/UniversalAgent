@@ -5,7 +5,7 @@
 // Dùng: node install.js <thư-mục-đích> [--dry-run] [--yes]
 //
 // Phân quyền sở hữu file:
-//   - Framework (.claude/ .agents/ .codex/): ghi đè. File bị sửa tay (lệch hash so với lần cài
+//   - Framework (.claude/ .agents/ .codex/ .recipes/): ghi đè. File bị sửa tay (lệch hash so với lần cài
 //     trước) hoặc chưa từng do installer cài -> sao lưu vào .ua-backup/<thời điểm>/ trước khi ghi.
 //     File framework mà bản UA mới đã bỏ -> xoá (hoặc sao lưu nếu bị sửa tay).
 //   - Project (AGENTS.md, file khung trong Docs/, .gitignore, .editorconfig, .gitattributes, kg-*.md, file tự thêm):
@@ -20,7 +20,7 @@ const readline = require('readline');
 const { execFileSync } = require('child_process');
 
 const SOURCE = __dirname;
-const ENGINE_DIRS = ['.claude', '.agents', '.codex'];
+const FRAMEWORK_DIRS = ['.claude', '.agents', '.codex', '.recipes'];
 const ROOT_FILES = ['.editorconfig', '.gitignore', '.gitattributes'];
 const MANIFEST = '.universalagent.json';
 const BACKUP_ROOT = '.ua-backup';
@@ -60,10 +60,10 @@ function git(args) {
 
 // File framework lấy theo git (chính xác, bỏ file rác chưa track); không có git thì quét thư mục.
 function listSourceFiles() {
-  const tracked = git(['ls-files', '--', ...ENGINE_DIRS]);
+  const tracked = git(['ls-files', '--', ...FRAMEWORK_DIRS]);
   const files = tracked !== null
     ? tracked.split('\n').filter(Boolean)
-    : ENGINE_DIRS.filter((d) => fs.existsSync(path.join(SOURCE, d))).flatMap((d) => walkFiles(SOURCE, d));
+    : FRAMEWORK_DIRS.filter((d) => fs.existsSync(path.join(SOURCE, d))).flatMap((d) => walkFiles(SOURCE, d));
   return files.filter((f) => !SOURCE_EXCLUDE.test(f)).sort();
 }
 
@@ -76,7 +76,7 @@ function sourceVersion() {
 
 function findJunctions(target) {
   const out = [];
-  for (const dir of ENGINE_DIRS) {
+  for (const dir of FRAMEWORK_DIRS) {
     const abs = path.join(target, dir);
     if (!fs.existsSync(abs)) continue;
     for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
@@ -144,6 +144,9 @@ function buildPlan(target) {
   const agentsMd = path.join(target, 'AGENTS.md');
   if (fs.existsSync(agentsMd) && !fs.readFileSync(agentsMd, 'utf8').includes('Phân Vùng Tri Thức')) {
     plan.warnings.push('AGENTS.md chưa có mục "Phân Vùng Tri Thức" và mục "Bản Đồ Hệ Thống AI" kiểu mới — đối chiếu AGENTS_TEMPLATE.md của UniversalAgent để cập nhật tay.');
+  }
+  if (fs.existsSync(agentsMd) && !fs.readFileSync(agentsMd, 'utf8').includes('.recipes/')) {
+    plan.warnings.push('AGENTS.md chưa trỏ tới .recipes/ — thêm mục "Recipes" theo AGENTS_TEMPLATE.md, nếu không AI không biết thư mục này tồn tại.');
   }
   const gitignore = path.join(target, '.gitignore');
   if (fs.existsSync(gitignore)) {

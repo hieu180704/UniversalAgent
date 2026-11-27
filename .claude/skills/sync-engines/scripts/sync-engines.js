@@ -6,17 +6,23 @@
  *
  * Tính năng:
  * - Rules: Giữ nguyên body Markdown, tự transpile Frontmatter phù hợp từng engine.
+ *   Antigravity: glob rule không tự kích hoạt trên CLI -> always_on, riêng kg-* -> model_decision.
  * - Skills: Đồng bộ 1-1 giữa .agents/skills/ và .claude/skills/ (Codex đọc ké .agents/skills/).
  * - Subagents: Chuyển đổi giữa Markdown Frontmatter (.md) và TOML (.toml của Codex), map model tier.
- *   Sync từ Codex: tools/model không có trong TOML -> giữ của agent đích hiện có, hoặc suy từ sandbox_mode.
+ *   Tên tool đổi theo engine (Claude <-> Antigravity). Codex không nhận tools/sandbox_mode theo agent,
+ *   model tier map sang model_reasoning_effort. Sync từ Codex: giữ tools của agent đích, agent mới -> chỉ đọc.
  * - Hooks (--hooks): copy nguyên văn các hook logic (giống hệt nhau ở 3 engine); khác biệt engine
  *   nằm trong hook-adapter.js, script này không bao giờ đụng tới adapter & registry.
  * - File ở đích không còn ở nguồn (orphan): báo cáo; chỉ xoá khi có --prune.
+ * - Chống ghi đè: file đích có sửa đổi chưa commit mà không phải do script này ghi ra -> [CONFLICT],
+ *   bỏ qua và exit 1; --force để ghi đè. Hash các file đã ghi lưu ở .git/ua-sync-state.json.
  * - --dry-run: preview. --check: preview và exit 1 nếu có drift (kể cả hooks và orphan).
  */
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const { execFileSync } = require('child_process');
 
 function findRepoRoot(startDir) {
   let curr = startDir;
@@ -46,6 +52,7 @@ const MODEL_MAP = {
 // Hook scripts dùng chung
 const COMMON_HOOK_SCRIPTS = [
   'closeout-trigger.js',
+  'config-sync.js',
   'doc-budget.js',
   'language-guard.js',
   'safety-guard.js',
@@ -64,19 +71,81 @@ function readText(filePath) {
   }
 }
 
-// Helper: Ghi text UTF-8
-function writeText(filePath, content, dryRun = false) {
+// -------------------------------------------------------------
+// CHỐNG GHI ĐÈ
+// -------------------------------------------------------------
+
+let forceWrite = false;
+let conflicts = 0;
+const STATE_FILE = path.join(ROOT, '.git', 'ua-sync-state.json');
+const toRel = (filePath) => path.relative(ROOT, filePath).split(path.sep).join('/');
+const hashOf = (content) => crypto.createHash('sha256').update(content).digest('hex');
+
+// File có sửa đổi chưa commit (kể cả chưa track). Không phải repo git -> rỗng, không bảo vệ được.
+function readDirtyFiles() {
+  try {
+    const output = execFileSync(
+      'git',
+      ['-c', 'core.quotePath=false', 'status', '--porcelain', '--no-renames', '--untracked-files=all'],
+      { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+    );
+    return new Set(output.split(/\r?\n/).filter(Boolean).map((line) => line.slice(3)));
+  } catch (err) {
+    return new Set();
+  }
+}
+
+function readState() {
+  try {
+    return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+  } catch (err) {
+    return {};
+  }
+}
+
+const dirtyFiles = readDirtyFiles();
+const syncState = readState();
+
+function saveState() {
+  try {
+    fs.writeFileSync(STATE_FILE, JSON.stringify(syncState, null, 2) + '\n', 'utf8');
+  } catch (err) {}
+}
+
+// true nếu file đích đang giữ sửa đổi chưa commit do người hoặc AI viết tay.
+function isProtected(destPath) {
+  const rel = toRel(destPath);
+  if (forceWrite || !fs.existsSync(destPath) || !dirtyFiles.has(rel)) return false;
+  return syncState[rel] !== hashOf(fs.readFileSync(destPath));
+}
+
+function reportConflict(destPath) {
+  pendingChanges++;
+  conflicts++;
+  console.log(`[CONFLICT] ${path.relative(ROOT, destPath)} — có sửa đổi chưa commit không do sync tạo ra, bỏ qua.`);
+}
+
+// Ghi nội dung vào file đích nếu khác. Trả về true khi có thay đổi (đã ghi hoặc sẽ ghi).
+function writeIfChanged(destPath, content, dryRun) {
+  const next = Buffer.from(content);
+  if (fs.existsSync(destPath) && fs.readFileSync(destPath).equals(next)) {
+    // Đã giống nguồn: ghi nhận để lần sửa nguồn tiếp theo không bị coi là xung đột.
+    if (!dryRun) syncState[toRel(destPath)] = hashOf(next);
+    return false;
+  }
+  if (isProtected(destPath)) {
+    reportConflict(destPath);
+    return false;
+  }
   pendingChanges++;
   if (dryRun) {
-    console.log(`[DRY-RUN] Ghi file: ${path.relative(ROOT, filePath)}`);
+    console.log(`[DRY-RUN] Ghi file: ${path.relative(ROOT, destPath)}`);
     return true;
   }
-  const dir = path.dirname(filePath);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-  fs.writeFileSync(filePath, content, 'utf8');
-  console.log(`[SYNCED] ${path.relative(ROOT, filePath)}`);
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  fs.writeFileSync(destPath, next);
+  syncState[toRel(destPath)] = hashOf(next);
+  console.log(`[SYNCED] ${path.relative(ROOT, destPath)}`);
   return true;
 }
 
@@ -93,23 +162,7 @@ function copyDirRecursive(src, dest, dryRun = false) {
     if (entry.isDirectory()) {
       copyDirRecursive(srcPath, destPath, dryRun);
     } else {
-      const srcContent = fs.readFileSync(srcPath);
-      let needCopy = true;
-      if (fs.existsSync(destPath)) {
-        const destContent = fs.readFileSync(destPath);
-        if (srcContent.equals(destContent)) {
-          needCopy = false;
-        }
-      }
-      if (needCopy) {
-        pendingChanges++;
-        if (dryRun) {
-          console.log(`[DRY-RUN] Copy file: ${path.relative(ROOT, destPath)}`);
-        } else {
-          fs.writeFileSync(destPath, srcContent);
-          console.log(`[SYNCED] ${path.relative(ROOT, destPath)}`);
-        }
-      }
+      writeIfChanged(destPath, fs.readFileSync(srcPath), dryRun);
     }
   }
 }
@@ -117,6 +170,9 @@ function copyDirRecursive(src, dest, dryRun = false) {
 // -------------------------------------------------------------
 // 1. RULE PARSER & TRANSPILER
 // -------------------------------------------------------------
+
+// Hậu tố mà bản Antigravity gắn vào description của KG leaf; bóc ra khi parse để sync qua lại ổn định.
+const KG_HINT_RE = / — đọc khi đụng: .*$/;
 
 function parseRule(content) {
   if (!content) return null;
@@ -137,16 +193,17 @@ function parseRule(content) {
       let description = '';
       let trigger = '';
       let globs = [];
+      const unquote = (value) => value.trim().replace(/^(["'])([\s\S]*)\1$/, '$2');
 
       for (let i = 0; i < frontmatterLines.length; i++) {
         const line = frontmatterLines[i];
         if (/^description:\s*/.test(line)) {
-          description = line.replace(/^description:\s*/, '').trim();
+          description = unquote(line.replace(/^description:\s*/, '')).replace(KG_HINT_RE, '');
         } else if (/^trigger:\s*/.test(line)) {
           trigger = line.replace(/^trigger:\s*/, '').trim();
         } else if (/^globs:\s*/.test(line)) {
-          const rawGlobs = line.replace(/^globs:\s*/, '').trim();
-          globs = rawGlobs.split(',').map((s) => s.trim()).filter(Boolean);
+          const rawGlobs = unquote(line.replace(/^globs:\s*/, ''));
+          globs = rawGlobs.split(',').map(unquote).filter(Boolean);
         } else if (/^paths:\s*$/.test(line)) {
           while (i + 1 < frontmatterLines.length && /^\s*-\s*/.test(frontmatterLines[i + 1])) {
             i++;
@@ -222,7 +279,7 @@ function renderRule(parsed, targetEngine, sourceEngine) {
     if (isAlwaysOn) {
       fmLines.push('trigger: always_on');
     } else {
-      fmLines.push('trigger: glob');
+      // globs: được giữ lại để sync ngược không mất thông tin, dù trigger không phải glob.
       const mappedGlobs = parsed.globs.map((g) => {
         if (sourceEngine && targetEngine && sourceEngine !== targetEngine) {
           const fromDir = sourceEngine === 'agents' ? '.agents/' : sourceEngine === 'claude' ? '.claude/' : '.codex/';
@@ -231,7 +288,16 @@ function renderRule(parsed, targetEngine, sourceEngine) {
         }
         return g;
       });
-      fmLines.push(`globs: ${mappedGlobs.join(', ')}`);
+      const globList = mappedGlobs.join(', ');
+      if (parsed.fileName && parsed.fileName.startsWith('kg-')) {
+        const titleMatch = body.match(/^#\s+(.+)$/m);
+        const summary = parsed.description || (titleMatch ? titleMatch[1].trim() : parsed.fileName);
+        fmLines.push('trigger: model_decision');
+        fmLines.push(`description: ${JSON.stringify(`${summary} — đọc khi đụng: ${globList}`)}`);
+      } else {
+        fmLines.push('trigger: always_on');
+      }
+      fmLines.push(`globs: ${JSON.stringify(globList)}`);
     }
     fmLines.push('---', '');
     return fmLines.join('\n') + '\n' + body;
@@ -245,8 +311,40 @@ function renderRule(parsed, targetEngine, sourceEngine) {
 // -------------------------------------------------------------
 
 const TOOLS_READONLY = ['Read', 'Grep', 'Glob'];
-const TOOLS_WRITE = ['Read', 'Grep', 'Glob', 'Bash', 'Edit', 'Write'];
 const WRITE_CAPABLE_TOOLS = ['Bash', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
+
+// Tên tool chuẩn trong script là tên của Claude Code. Antigravity từ chối khởi động subagent
+// khi gặp tên lạ, nên chỉ ghi ra tên đã có trong bảng.
+const AGY_TOOLS = {
+  Read: ['read_file'],
+  Grep: ['grep_search'],
+  Glob: ['find_by_name', 'list_dir'],
+  Bash: ['run_command'],
+  Edit: ['edit_file'],
+  MultiEdit: ['edit_file'],
+  Write: ['write_file'],
+  WebSearch: ['search_web'],
+  WebFetch: ['read_url_content'],
+};
+const FROM_AGY_TOOLS = {
+  read_file: 'Read', view_file: 'Read',
+  grep_search: 'Grep',
+  find_by_name: 'Glob', list_dir: 'Glob',
+  run_command: 'Bash',
+  edit_file: 'Edit', replace_file_content: 'Edit', multi_replace_file_content: 'Edit',
+  write_file: 'Write', write_to_file: 'Write',
+  search_web: 'WebSearch',
+  read_url_content: 'WebFetch',
+};
+
+function toAgyTools(tools, agentName) {
+  const mapped = tools.flatMap((tool) => {
+    if (AGY_TOOLS[tool]) return AGY_TOOLS[tool];
+    console.warn(`[WARN] ${agentName}: tool "${tool}" không có tương đương ở Antigravity, đã bỏ.`);
+    return [];
+  });
+  return [...new Set(mapped)];
+}
 
 // Đọc chuỗi TOML dạng "..." (có escape \" và \\).
 function tomlString(content, key) {
@@ -262,13 +360,13 @@ function parseAgent(filePath) {
   if (ext === '.toml') {
     const instructMatch = content.match(/developer_instructions\s*=\s*'''([\s\S]*?)'''/m);
 
-    // TOML của Codex không mang tools/model: để null, renderAgent lấy từ agent đích hoặc suy từ sandbox_mode.
+    // TOML của Codex không mang tools: để null, renderAgent lấy từ agent đích hiện có.
     return {
       name: tomlString(content, 'name') || path.basename(filePath, '.toml'),
       description: tomlString(content, 'description') || '',
       model: tomlString(content, 'model'),
+      effort: tomlString(content, 'model_reasoning_effort'),
       tools: null,
-      sandbox: tomlString(content, 'sandbox_mode'),
       instructions: instructMatch ? instructMatch[1].trim() : '',
       extra: {},
     };
@@ -309,7 +407,8 @@ function parseAgent(filePath) {
         }
       }
 
-      return { name, description, model, tools: tools.length ? tools : null, sandbox: null, instructions, extra };
+      const canonical = [...new Set(tools.map((tool) => FROM_AGY_TOOLS[tool] || tool))];
+      return { name, description, model, effort: null, tools: canonical.length ? canonical : null, instructions, extra };
     }
   }
 
@@ -319,18 +418,22 @@ function parseAgent(filePath) {
 function resolveTools(parsed, existingTarget) {
   if (parsed.tools) return parsed.tools;
   if (existingTarget && existingTarget.tools) return existingTarget.tools;
-  return parsed.sandbox === 'workspace-write' ? TOOLS_WRITE : TOOLS_READONLY;
+  console.warn(`[WARN] ${parsed.name}: nguồn không khai tools, mặc định chỉ đọc.`);
+  return TOOLS_READONLY;
 }
 
 function renderAgent(parsed, targetEngine, existingTarget) {
   const tools = resolveTools(parsed, existingTarget);
 
+  const effortTier = parsed.effort ? (['low', 'medium', 'minimal'].includes(parsed.effort) ? 'flash' : 'pro') : null;
+  const model = parsed.model || (existingTarget && existingTarget.model) || effortTier || 'pro';
+  const isLightTier = model === 'flash' || model === 'sonnet';
+
   if (targetEngine === 'codex') {
-    const sandbox = tools.some((t) => WRITE_CAPABLE_TOOLS.includes(t)) ? 'workspace-write' : 'read-only';
     return [
       `name = "${parsed.name}"`,
       `description = "${parsed.description.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`,
-      `sandbox_mode = "${sandbox}"`,
+      `model_reasoning_effort = "${isLightTier ? 'medium' : 'high'}"`,
       `developer_instructions = '''`,
       parsed.instructions,
       `'''`,
@@ -338,8 +441,6 @@ function renderAgent(parsed, targetEngine, existingTarget) {
     ].join('\n');
   }
 
-  const model = parsed.model || (existingTarget && existingTarget.model) || 'pro';
-  const isLightTier = model === 'flash' || model === 'sonnet';
   let modelTier = parsed.extra && parsed.extra.model_tier;
   let toolsAccess = parsed.extra && parsed.extra.tools_access;
 
@@ -367,11 +468,13 @@ function renderAgent(parsed, targetEngine, existingTarget) {
     fmLines.push(`model: ${mappedModel}`);
   }
   fmLines.push('tools:');
-  for (const t of tools) {
+  for (const t of targetEngine === 'agents' ? toAgyTools(tools, parsed.name) : tools) {
     fmLines.push(`  - ${t}`);
   }
   if (targetEngine === 'agents') {
     fmLines.push(`model: ${mappedModel}`);
+    // Agent chỉ đọc: không thừa hưởng MCP server, tránh sửa dữ liệu qua call_mcp_tool.
+    if (!tools.some((t) => WRITE_CAPABLE_TOOLS.includes(t))) fmLines.push('inheritMcp: false');
   }
   fmLines.push('---', '', parsed.instructions, '');
 
@@ -382,9 +485,21 @@ function renderAgent(parsed, targetEngine, existingTarget) {
 // 3. ORPHAN — file ở đích không còn ở nguồn
 // -------------------------------------------------------------
 
+// Orphan có thể là cả thư mục: chỉ cần một file bên trong được bảo vệ thì không xoá.
+function hasProtectedContent(destPath) {
+  const rel = toRel(destPath);
+  return [...dirtyFiles]
+    .filter((file) => file === rel || file.startsWith(`${rel}/`))
+    .some((file) => isProtected(path.join(ROOT, file)));
+}
+
 function handleOrphan(destPath, dryRun) {
-  pendingChanges++;
   const rel = path.relative(ROOT, destPath);
+  if (pruneOrphans && hasProtectedContent(destPath)) {
+    reportConflict(destPath);
+    return;
+  }
+  pendingChanges++;
   if (!pruneOrphans) {
     console.log(`[ORPHAN] ${rel} — không còn ở nguồn; chạy lại với --prune để xoá.`);
     return;
@@ -432,14 +547,9 @@ function syncRules(sourceEngine, targets, dryRun, stats) {
       // Rule Codex không có frontmatter: giữ glob của đích, nếu không lazy rule sẽ bị biến thành always-on.
       const targetGlobs = !parsed.hasFrontmatter && destParsed ? destParsed.globs : parsed.globs;
 
-      const ruleToRender = { ...parsed, description: targetDesc, globs: targetGlobs };
+      const ruleToRender = { ...parsed, description: targetDesc, globs: targetGlobs, fileName: file };
       const rendered = renderRule(ruleToRender, target, sourceEngine);
-      const existing = readText(destPath);
-
-      if (existing !== rendered) {
-        stats.rules++;
-        writeText(destPath, rendered, dryRun);
-      }
+      if (writeIfChanged(destPath, rendered, dryRun)) stats.rules++;
     }
   }
 
@@ -486,12 +596,7 @@ function syncAgents(sourceEngine, targets, dryRun, stats) {
 
       const existingParsed = fs.existsSync(destPath) ? parseAgent(destPath) : null;
       const rendered = renderAgent(parsed, target, existingParsed);
-      const existing = readText(destPath);
-
-      if (existing !== rendered) {
-        stats.agents++;
-        writeText(destPath, rendered, dryRun);
-      }
+      if (writeIfChanged(destPath, rendered, dryRun)) stats.agents++;
     }
   }
 
@@ -516,10 +621,7 @@ function syncHooks(sourceEngine, targets, dryRun, stats) {
 
     for (const target of targets) {
       const destPath = path.join(ENGINES[target].dir, 'hooks', scriptName);
-      if (readText(destPath) !== content) {
-        stats.hooks++;
-        writeText(destPath, content, dryRun);
-      }
+      if (writeIfChanged(destPath, content, dryRun)) stats.hooks++;
     }
   }
 }
@@ -548,6 +650,8 @@ function main() {
       includeHooks = true;
     } else if (args[i] === '--prune') {
       pruneOrphans = true;
+    } else if (args[i] === '--force') {
+      forceWrite = true;
     }
   }
 
@@ -576,6 +680,8 @@ function main() {
     syncHooks(sourceEngine, targets, dryRun, stats);
   }
 
+  if (!dryRun) saveState();
+
   console.log('\n---------------------------------------------------------');
   console.log(`  TỔNG KẾT:`);
   console.log(`  - Rules cập nhật    : ${stats.rules}`);
@@ -597,6 +703,11 @@ function main() {
     }
     console.log('\n[PASS] 3 engine đồng bộ, không có drift.');
     return;
+  }
+
+  if (conflicts > 0) {
+    console.error(`\n[CONFLICT] ${conflicts} file đích bị bỏ qua. Gộp thay đổi vào engine nguồn (hoặc commit) rồi chạy lại; --force để ghi đè.`);
+    process.exit(1);
   }
 
   console.log(dryRun ? '\n[DRY-RUN] Không ghi gì.' : '\n[PASS] Hoàn tất đồng bộ các AI Engine.');
