@@ -72,7 +72,8 @@ Ba engine vận hành độc lập, mỗi engine giữ bản rule/skill/agent/ho
 
 ### Skills
 - `/init`: Khởi tạo và phỏng vấn dự án mới.
-- `/close`: Đóng phiên khi task chưa xong; `/close done` khi task/milestone đã xong (archive handoff, retrospective).
+- `/newsession`: Task chưa xong — tóm tắt phiên vào handoff, commit nhẹ, trả prompt cho phiên sau.
+- `/wrap`: Task đã xong — worklog, cập nhật docs/rules liên quan, archive handoff, retrospective.
 - `/kg-add`: Thêm phân vùng tri thức, viết KG leaf đúng hợp đồng.
 - `/sync-engines`: Đồng bộ tri thức giữa 3 AI Engine.
 

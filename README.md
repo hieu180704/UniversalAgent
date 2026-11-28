@@ -40,8 +40,8 @@ Task không nhỏ đi theo 4 bước: **Explore → Propose → Confirm → Exec
 | Lệnh | Khi nào dùng |
 | :--- | :--- |
 | `/init` | Bắt đầu dự án mới |
-| `/close` | Nghỉ giữa chừng, task chưa xong |
-| `/close done` | Task/milestone đã xong |
+| `/newsession` | Nghỉ giữa chừng, task chưa xong — bàn giao cho phiên sau |
+| `/wrap` | Task/milestone đã xong — đóng task, cập nhật docs |
 | `/kg-add` | Thêm phân vùng tri thức (KG leaf) |
 | `/sync-engines` | Sau khi sửa rule/skill/agent, đồng bộ sang 2 engine còn lại |
 

@@ -1,0 +1,11 @@
+# 2026-11-28: Tách skill /close thành /newsession và /wrap — [verify một phần: skill nạp đúng tên project, chưa chạy thử trọn luồng]
+
+- Commit: chưa commit
+- Đã làm:
+  1. Tạo `.claude/skills/newsession/` (task chưa xong: cập nhật handoff, commit wip, prompt 4-field; không viết worklog, không sync SourceOfTruth).
+  2. Tạo `.claude/skills/wrap/` (task đã xong: worklog, bảng rà docs/rules, flip STATUS + archive handoff, commit, retrospective).
+  3. Xoá `.claude/skills/close/` và `.agents/skills/close/`; chạy `sync-engines --source claude` để chép 2 skill mới sang `.agents/skills/` (Codex dùng chung).
+  4. `Docs/Handoffs/handoff-template.txt`: thêm dòng `# STATUS:` và các mục khớp prompt 4-field (trước đó skill flip STATUS nhưng template không có dòng này).
+  5. Đổi tham chiếu `/close` trong `AGENTS.md`, `AGENTS_TEMPLATE.md`, `README.md`.
+- Trạng thái: Claude Code liệt kê `newsession`/`wrap` của project ở dạng không namespace, plugin global hiện là `session-close:newsession` / `session-close:wrap` → gõ `/newsession` sẽ gọi bản project. Chưa chạy thử trên Antigravity/Codex.
+- Lưu ý cho phiên sau: `/newsession` cố ý không tạo worklog fragment, cho khớp `doc-policy.md` mục 4 (fragment chỉ viết khi việc hoàn tất).

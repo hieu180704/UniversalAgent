@@ -1,24 +1,42 @@
+# STATUS: 🟡 IN PROGRESS
 # MẪU BÀN GIAO PHIÊN LÀM VIỆC (Session Handoff)
 
+Tên file: `Docs/Handoffs/handoff-<slug>.txt`. `/newsession` tạo/cập nhật; `/wrap` đổi STATUS thành `🟢 DONE` rồi chuyển vào `Archive/`.
+
 # Mục lục
-1. [Trạng Thái Hiện Tại](#1-trạng-thái-hiện-tại)
+1. [Mục Tiêu & Tiêu Chí Xong](#1-mục-tiêu--tiêu-chí-xong)
 2. [Những Việc Đã Xong](#2-những-việc-đã-xong)
-3. [Đầu Việc Tiếp Theo & Lưu Ý](#3-đầu-việc-tiếp-theo--lưu-ý)
+3. [Đang Dở & Bước Tiếp Theo](#3-đang-dở--bước-tiếp-theo)
+4. [Bẫy & Quyết Định Đã Chốt](#4-bẫy--quyết-định-đã-chốt)
+5. [File Đã Đụng](#5-file-đã-đụng)
 
 ---
 
-# 1. Trạng Thái Hiện Tại
-- Nhánh Git / Vị trí làm việc: [Tên nhánh / file]
-- Tiến độ tổng thể: [X%]
+# 1. Mục Tiêu & Tiêu Chí Xong
+- Mục tiêu: ...
+- Xong khi: ...
+- Nhánh Git: ...
 
 ---
 
 # 2. Những Việc Đã Xong
-- [x] Đầu việc A
-- [x] Đầu việc B
+- [x] Bước 1 — commit <SHA> — verified: <cách verify> | verify một phần: <phần nào> | CHƯA verify
+- [x] Bước 2 — ...
 
 ---
 
-# 3. Đầu Việc Tiếp Theo & Lưu Ý
-- [ ] Đầu việc cần làm ngay ở phiên tới: ...
-- **Lưu ý đặc biệt:** [Bẫy ngầm, quy tắc cần nhớ].
+# 3. Đang Dở & Bước Tiếp Theo
+- Đang dở: bước <N>, dừng ở <file/symbol>.
+- Bước tiếp theo: <hành động cụ thể đầu tiên>.
+
+---
+
+# 4. Bẫy & Quyết Định Đã Chốt
+- Giả định đã loại / cách đã thử mà hỏng: ...
+- Lựa chọn người dùng đã duyệt (không bàn lại): ...
+- Bug/nợ phát hiện chưa sửa: ...
+
+---
+
+# 5. File Đã Đụng
+- ...
